@@ -1,0 +1,600 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>868 Turf Wars: De Junction & Lockdown Lime</title>
+  <meta name="theme-color" content="#09090b" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    * { -webkit-tap-highlight-color: transparent; user-select: none; }
+    body { background: #09090b; color: #fafafa; font-family: system-ui, -apple-system, sans-serif; overflow-x: hidden; }
+    .neon-card { background: linear-gradient(145deg, #18181b, #0f0f12); border: 1px solid #27272a; }
+    .trini-grad { background: linear-gradient(90deg, #dc2626 0%, #18181b 50%, #dc2626 100%); }
+    .gold-glow { box-shadow: 0 0 18px rgba(234, 179, 8, 0.25); }
+    canvas { touch-action: none; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col justify-between pb-20">
+
+  <!-- TOP HUD -->
+  <header class="sticky top-0 z-40 bg-zinc-950/95 backdrop-blur border-b border-zinc-800 px-3 py-2.5">
+    <div class="max-w-md mx-auto flex items-center justify-between">
+      <div>
+        <div class="flex items-center gap-1.5">
+          <span class="px-1.5 py-0.5 text-[10px] font-black tracking-wider uppercase rounded bg-red-600 text-white">868</span>
+          <h1 class="font-black text-sm tracking-tight text-white">TURF WARS</h1>
+          <span id="liveBadge" class="text-[10px] px-1.5 py-0.5 rounded bg-zinc-800 text-zinc-400">LOCAL</span>
+        </div>
+        <p id="hudSub" class="text-[11px] text-zinc-400">Princes Town • Street Runner</p>
+      </div>
+      <div class="flex items-center gap-2">
+        <div class="bg-zinc-900 border border-amber-500/40 px-2.5 py-1 rounded-full flex items-center gap-1 gold-glow">
+          <span class="text-sm">🌶️</span>
+          <span id="hudPeppers" class="font-black text-xs text-amber-400">250</span>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- MAIN VIEWPORT -->
+  <main id="appMain" class="max-w-md w-full mx-auto px-3 pt-3 flex-1 space-y-3"></main>
+
+  <!-- REWARDED AD / ROUND RESULT MODAL -->
+  <div id="resultModal" class="fixed inset-0 z-50 bg-black/80 hidden items-center justify-center p-4">
+    <div class="neon-card rounded-2xl max-w-sm w-full p-5 text-center space-y-4 border-amber-500/40">
+      <div id="modalEmoji" class="text-4xl">🔥</div>
+      <h2 id="modalTitle" class="text-xl font-black text-white">Round Complete!</h2>
+      <p id="modalDesc" class="text-sm text-zinc-300">You earned 60 Peppers for your district.</p>
+      <button id="doubleAdBtn" onclick="triggerRewardedAd()" class="w-full py-3 rounded-xl font-black text-sm bg-gradient-to-r from-amber-500 to-red-600 text-black shadow-lg active:scale-95 transition">
+        🎬 Watch Ad for 2X Peppers (+<span id="bonusAmt">60</span> 🌶️)
+      </button>
+      <button onclick="closeModal()" class="w-full py-2.5 rounded-xl text-xs font-bold bg-zinc-800 text-zinc-300">
+        Collect & Continue
+      </button>
+    </div>
+  </div>
+
+  <!-- BOTTOM NAVIGATION -->
+  <nav class="fixed bottom-0 inset-x-0 z-40 bg-zinc-950/95 backdrop-blur border-t border-zinc-800">
+    <div class="max-w-md mx-auto grid grid-cols-5 text-[11px] font-bold">
+      <button onclick="switchTab('turf')" id="nav-turf" class="py-2.5 flex flex-col items-center text-red-500">
+        <span class="text-base">🗺️</span><span>Turf</span>
+      </button>
+      <button onclick="switchTab('arcade')" id="nav-arcade" class="py-2.5 flex flex-col items-center text-zinc-400">
+        <span class="text-base">🎮</span><span>Hustle</span>
+      </button>
+      <button onclick="switchTab('duel')" id="nav-duel" class="py-2.5 flex flex-col items-center text-zinc-400">
+        <span class="text-base">⚔️</span><span>1v1 Duel</span>
+      </button>
+      <button onclick="switchTab('lime')" id="nav-lime" class="py-2.5 flex flex-col items-center text-zinc-400">
+        <span class="text-base">💬</span><span>Lime</span>
+      </button>
+      <button onclick="switchTab('profile')" id="nav-profile" class="py-2.5 flex flex-col items-center text-zinc-400">
+        <span class="text-base">👤</span><span>Profile</span>
+      </button>
+    </div>
+  </nav>
+
+  <script>
+    const DISTRICTS_DEFAULT = [
+      { id: 'pos', name: 'Port of Spain', region: 'North', owner: 'Port of Spain', points: 420 },
+      { id: 'sando', name: 'San Fernando', region: 'South', owner: 'San Fernando', points: 460 },
+      { id: 'chag', name: 'Chaguanas', region: 'Central', owner: 'Chaguanas', points: 390 },
+      { id: 'arima', name: 'Arima', region: 'East', owner: 'Arima', points: 350 },
+      { id: 'ptown', name: 'Princes Town', region: 'South', owner: 'Princes Town', points: 480 },
+      { id: 'moruga', name: 'Moruga', region: 'South', owner: 'Moruga', points: 440 },
+      { id: 'ptfortin', name: 'Point Fortin', region: 'South-West', owner: 'Point Fortin', points: 310 },
+      { id: 'siparia', name: 'Siparia', region: 'South', owner: 'Siparia', points: 330 },
+      { id: 'grande', name: 'Sangre Grande', region: 'East', owner: 'Sangre Grande', points: 300 },
+      { id: 'diego', name: 'Diego Martin', region: 'West', owner: 'Diego Martin', points: 340 },
+      { id: 'couva', name: 'Couva', region: 'Central', owner: 'Couva', points: 360 },
+      { id: 'scarb', name: 'Scarborough', region: 'Tobago', owner: 'Scarborough', points: 410 }
+    ];
+
+    const TRIVIA = [
+      { q: "What is the famous pepper used in Trinidad hot sauce?", a: ["Moruga Scorpion", "Jalapeno", "Poblano", "Bell Pepper"], c: 0 },
+      { q: "Which road connects San Fernando straight into Princes Town?", a: ["Naparima Mayaro Rd", "Lady Young Rd", "Wrightson Rd", "Churchill Roosevelt"], c: 0 },
+      { q: "What are the two fried dough pieces in a classic Trini Doubles?", a: ["Bara", "Bake", "Sada", "Pholourie"], c: 0 },
+      { q: "Which color band does a San Fernando–Princes Town Maxi Taxi carry?", a: ["Green Band", "Red Band", "Yellow Band", "Black Band"], c: 0 },
+      { q: "Where is the famous Pitch Lake located?", a: ["La Brea", "Toco", "Blanchisseuse", "Mayaro"], c: 0 },
+      { q: "What does 'liming' mean in Trinidad & Tobago?", a: ["Hanging out & chilling", "Farming limes", "Driving fast", "Cooking pelau"], c: 0 },
+      { q: "Which town is known as the Borough of Chaguanas?", a: ["Central hub of Trinidad", "Capital of Tobago", "North Coast village", "Deep South port"], c: 0 },
+      { q: "What is 'chadon beni' called outside the Caribbean?", a: ["Culantro", "Basil", "Thyme", "Oregano"], c: 0 }
+    ];
+
+    let state = JSON.parse(localStorage.getItem('turf868_v1')) || {
+      username: 'TriniBoss868',
+      homeDistrict: 'Princes Town',
+      peppers: 250,
+      wins: 0,
+      tier: 'Lime',
+      lowData: false,
+      supaUrl: '',
+      supaKey: '',
+      districts: DISTRICTS_DEFAULT,
+      messages: [
+        { sender: 'SandoKing', district: 'San Fernando', text: 'South running de junction tonight! 🔥', channel: 'Island' },
+        { sender: 'MorugaRed', district: 'Moruga', text: 'Nobody taking Moruga turf easy!', channel: 'Island' }
+      ],
+      missions: { doubles: 0, maxi: 0, trivia: 0 }
+    };
+
+    let currentTab = 'turf';
+    let lastEarned = 0;
+    let activeLoop = null;
+    let supaClient = null;
+
+    function saveState() {
+      localStorage.setItem('turf868_v1', JSON.stringify(state));
+      updateHUD();
+    }
+
+    function getRank(p) {
+      if (p >= 2500) return '868 Don';
+      if (p >= 1200) return 'Turf Boss';
+      if (p >= 500) return 'Junction Captain';
+      return 'Street Runner';
+    }
+
+    function updateHUD() {
+      document.getElementById('hudPeppers').textContent = state.peppers;
+      document.getElementById('hudSub').textContent = `${state.homeDistrict} • ${getRank(state.peppers)}`;
+      const badge = document.getElementById('liveBadge');
+      if (supaClient) {
+        badge.textContent = 'LIVE 868';
+        badge.className = 'text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-400 font-bold';
+      }
+    }
+
+    function switchTab(tab) {
+      if (activeLoop) { cancelAnimationFrame(activeLoop); activeLoop = null; }
+      currentTab = tab;
+      ['turf','arcade','duel','lime','profile'].forEach(t => {
+        document.getElementById('nav-' + t).className = `py-2.5 flex flex-col items-center ${t === tab ? 'text-red-500' : 'text-zinc-400'}`;
+      });
+      render();
+    }
+
+    function openRewardModal(title, desc, earned, emoji = '🌶️') {
+      lastEarned = earned;
+      state.peppers += earned;
+      state.wins += 1;
+      saveState();
+      document.getElementById('modalEmoji').textContent = emoji;
+      document.getElementById('modalTitle').textContent = title;
+      document.getElementById('modalDesc').textContent = desc;
+      document.getElementById('bonusAmt').textContent = earned;
+      document.getElementById('doubleAdBtn').style.display = 'block';
+      const m = document.getElementById('resultModal');
+      m.classList.remove('hidden');
+      m.classList.add('flex');
+    }
+
+    function triggerRewardedAd() {
+      // Connects to your Adsterra Direct Link / Rewarded Ad URL when live
+      const btn = document.getElementById('doubleAdBtn');
+      btn.textContent = '⏳ Loading Sponsor Reward...';
+      setTimeout(() => {
+        state.peppers += lastEarned;
+        saveState();
+        document.getElementById('modalDesc').textContent = `2X BONUS CLAIMED! Total +${lastEarned * 2} Peppers added!`;
+        btn.style.display = 'none';
+      }, 1500);
+    }
+
+    function closeModal() {
+      const m = document.getElementById('resultModal');
+      m.classList.add('hidden');
+      m.classList.remove('flex');
+      render();
+    }
+
+    // --- TAB 1: TURF MAP ---
+    function renderTurf() {
+      const homeOwned = state.districts.filter(d => d.owner === state.homeDistrict).length;
+      return `
+        <div class="neon-card rounded-2xl p-4 space-y-3">
+          <div class="flex justify-between items-center">
+            <div>
+              <h2 class="font-black text-base text-white">Trinidad & Tobago Turf</h2>
+              <p class="text-xs text-zinc-400">${state.homeDistrict} holds <span class="text-amber-400 font-bold">${homeOwned}/12</span> districts</p>
+            </div>
+            <button onclick="switchTab('arcade')" class="px-3 py-1.5 rounded-lg bg-red-600 text-white text-xs font-black">Earn 🌶️</button>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            ${state.districts.map(d => {
+              const isMine = d.owner === state.homeDistrict;
+              return `
+                <div class="p-2.5 rounded-xl border ${isMine ? 'border-amber-500/50 bg-amber-500/10' : 'border-zinc-800 bg-zinc-900/80'} flex flex-col justify-between">
+                  <div class="flex justify-between items-start">
+                    <span class="font-extrabold text-xs text-white">${d.name}</span>
+                    <span class="text-[10px] text-zinc-500">${d.region}</span>
+                  </div>
+                  <div class="mt-1 text-[11px] ${isMine ? 'text-amber-400 font-bold' : 'text-zinc-400'}">
+                    👑 ${d.owner} (${d.points})
+                  </div>
+                  <button onclick="captureTurf('${d.id}')" class="mt-2 w-full py-1.5 rounded-lg text-[11px] font-black ${isMine ? 'bg-zinc-800 text-amber-300' : 'bg-red-600 text-white'} active:scale-95">
+                    ${isMine ? 'Fortify (+50 🌶️)' : 'Raid Turf (50 🌶️)'}
+                  </button>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    function captureTurf(id) {
+      if (state.peppers < 50) { alert('Need 50 Peppers! Play a Hustle mini-game to earn more.'); return; }
+      state.peppers -= 50;
+      const d = state.districts.find(x => x.id === id);
+      if (d.owner === state.homeDistrict) {
+        d.points += 60;
+      } else {
+        d.points -= 60;
+        if (d.points <= 0) {
+          d.owner = state.homeDistrict;
+          d.points = 200;
+        }
+      }
+      saveState();
+      syncDistrictToCloud(d);
+      render();
+    }
+
+    // --- TAB 2: ARCADE MINI-GAMES ---
+    function renderArcade() {
+      const mult = state.tier === 'Lockdown' ? 2 : state.tier === 'Hustle' ? 1.5 : 1;
+      return `
+        <div class="neon-card rounded-2xl p-4 space-y-3">
+          <div class="flex justify-between items-center">
+            <h2 class="font-black text-base">De Junction Hustle</h2>
+            <div class="flex gap-1 bg-zinc-900 p-1 rounded-lg border border-zinc-800">
+              ${['Lime','Hustle','Lockdown'].map(t => `
+                <button onclick="state.tier='${t}';saveState();render();" class="px-2 py-1 rounded text-[10px] font-black ${state.tier===t ? 'bg-red-600 text-white' : 'text-zinc-400'}">${t}</button>
+              `).join('')}
+            </div>
+          </div>
+          <p class="text-xs text-zinc-400">Difficulty Multiplier: <span class="text-amber-400 font-bold">${mult}x Peppers</span></p>
+
+          <div class="space-y-2.5">
+            <div class="p-3.5 rounded-xl bg-zinc-900 border border-zinc-800 flex items-center justify-between">
+              <div>
+                <h3 class="font-black text-sm text-amber-400">🥙 Doubles Line Fever</h3>
+                <p class="text-xs text-zinc-400">Tap Bara → Channa → Pepper before the line gets vex!</p>
+              </div>
+              <button onclick="startDoubles()" class="px-3.5 py-2 rounded-xl bg-amber-500 text-black font-black text-xs">PLAY</button>
+            </div>
+
+            <div class="p-3.5 rounded-xl bg-zinc-900 border border-zinc-800 flex items-center justify-between">
+              <div>
+                <h3 class="font-black text-sm text-emerald-400">🚐 Pothole Dodge: Maxi Run</h3>
+                <p class="text-xs text-zinc-400">Tap Left/Right to dodge craters on Priority Bus Route.</p>
+              </div>
+              <button onclick="startMaxi()" class="px-3.5 py-2 rounded-xl bg-emerald-500 text-black font-black text-xs">DRIVE</button>
+            </div>
+
+            <div class="p-3.5 rounded-xl bg-zinc-900 border border-zinc-800 flex items-center justify-between">
+              <div>
+                <h3 class="font-black text-sm text-red-400">🧠 868 Street Trivia</h3>
+                <p class="text-xs text-zinc-400">Prove you know Trini culture, roads & lingo.</p>
+              </div>
+              <button onclick="startTrivia()" class="px-3.5 py-2 rounded-xl bg-red-600 text-white font-black text-xs">QUIZ</button>
+            </div>
+          </div>
+          <div id="gameStage"></div>
+        </div>
+      `;
+    }
+
+    // MINI-GAME 1: DOUBLES LINE FEVER
+    function startDoubles() {
+      const steps = ['🫓 Bara', '🫘 Channa', '🌶️ Pepper', '🥭 Tamarind'];
+      let idx = 0, orders = 0, timeLeft = state.tier === 'Lockdown' ? 12 : 18;
+      const stage = document.getElementById('gameStage');
+      const timer = setInterval(() => {
+        timeLeft--;
+        const tEl = document.getElementById('dblTime');
+        if (tEl) tEl.textContent = timeLeft + 's';
+        if (timeLeft <= 0) {
+          clearInterval(timer);
+          const mult = state.tier === 'Lockdown' ? 2 : state.tier === 'Hustle' ? 1.5 : 1;
+          const earned = Math.max(20, Math.round(orders * 15 * mult));
+          state.missions.doubles++;
+          openRewardModal('Doubles Rush Over!', `Served ${orders} hot doubles! Earned +${earned} Peppers.`, earned, '🥙');
+        }
+      }, 1000);
+
+      window.tapIngredient = (choice) => {
+        if (choice === steps[idx]) {
+          idx++;
+          if (idx >= steps.length) { idx = 0; orders++; }
+        } else {
+          idx = 0;
+        }
+        renderDbl();
+      };
+
+      function renderDbl() {
+        stage.innerHTML = `
+          <div class="mt-3 p-4 rounded-xl bg-zinc-950 border border-amber-500/40 text-center space-y-3">
+            <div class="flex justify-between text-xs font-black">
+              <span class="text-amber-400">Orders: ${orders}</span>
+              <span id="dblTime" class="text-red-400">${timeLeft}s</span>
+            </div>
+            <div class="text-sm font-bold text-white">Next: <span class="text-amber-400">${steps[idx]}</span></div>
+            <div class="grid grid-cols-2 gap-2">
+              ${steps.map(s => `<button onclick="tapIngredient('${s}')" class="py-3 rounded-xl bg-zinc-900 border border-zinc-700 font-black text-sm active:bg-amber-500 active:text-black">${s}</button>`).join('')}
+            </div>
+          </div>
+        `;
+      }
+      renderDbl();
+    }
+
+    // MINI-GAME 2: MAXI RUN
+    function startMaxi() {
+      const stage = document.getElementById('gameStage');
+      stage.innerHTML = `
+        <div class="mt-3 p-3 rounded-xl bg-zinc-950 border border-emerald-500/40 text-center space-y-2">
+          <div class="flex justify-between text-xs font-black">
+            <span class="text-emerald-400">Score: <span id="maxiScore">0</span></span>
+            <span class="text-zinc-400">Tap Left / Right</span>
+          </div>
+          <canvas id="maxiCanvas" width="280" height="240" class="mx-auto rounded-lg bg-zinc-900 border border-zinc-800"></canvas>
+          <div class="grid grid-cols-2 gap-2">
+            <button onclick="moveMaxi(-1)" class="py-3 rounded-xl bg-zinc-800 font-black text-sm">⬅️ LEFT</button>
+            <button onclick="moveMaxi(1)" class="py-3 rounded-xl bg-zinc-800 font-black text-sm">RIGHT ➡️</button>
+          </div>
+        </div>
+      `;
+      const canvas = document.getElementById('maxiCanvas');
+      const ctx = canvas.getContext('2d');
+      let lane = 1, obstacles = [], score = 0, alive = true;
+      const speed = state.tier === 'Lockdown' ? 5.2 : state.tier === 'Hustle' ? 3.8 : 2.8;
+
+      window.moveMaxi = (dir) => { lane = Math.max(0, Math.min(2, lane + dir)); };
+
+      function loop() {
+        if (!alive) return;
+        ctx.clearRect(0, 0, 280, 240);
+        // Road lines
+        ctx.strokeStyle = '#3f3f46';
+        ctx.setLineDash([10, 10]);
+        [93, 186].forEach(x => { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, 240); ctx.stroke(); });
+        ctx.setLineDash([]);
+
+        if (Math.random() < 0.04) {
+          obstacles.push({ lane: Math.floor(Math.random() * 3), y: -20 });
+        }
+
+        // Player Maxi
+        const px = lane * 93 + 26;
+        ctx.fillStyle = '#10b981';
+        ctx.fillRect(px, 185, 40, 44);
+        ctx.fillStyle = '#fff';
+        ctx.font = 'bold 10px sans-serif';
+        ctx.fillText('MAXI', px + 7, 210);
+
+        for (let i = obstacles.length - 1; i >= 0; i--) {
+          let o = obstacles[i];
+          o.y += speed;
+          const ox = o.lane * 93 + 26;
+          ctx.fillStyle = '#ef4444';
+          ctx.beginPath();
+          ctx.arc(ox + 20, o.y + 15, 16, 0, Math.PI * 2);
+          ctx.fill();
+
+          if (o.lane === lane && o.y + 28 > 185 && o.y < 225) {
+            alive = false;
+            const mult = state.tier === 'Lockdown' ? 2 : state.tier === 'Hustle' ? 1.5 : 1;
+            const earned = Math.max(25, Math.round(score * 3 * mult));
+            state.missions.maxi++;
+            openRewardModal('Buss Tire in Pothole!', `Dodged ${score} craters! Earned +${earned} Peppers.`, earned, '🚐');
+            return;
+          }
+          if (o.y > 240) {
+            obstacles.splice(i, 1);
+            score++;
+            const sEl = document.getElementById('maxiScore');
+            if (sEl) sEl.textContent = score;
+          }
+        }
+        activeLoop = requestAnimationFrame(loop);
+      }
+      activeLoop = requestAnimationFrame(loop);
+    }
+
+    // MINI-GAME 3: 868 TRIVIA
+    function startTrivia() {
+      const q = TRIVIA[Math.floor(Math.random() * TRIVIA.length)];
+      const stage = document.getElementById('gameStage');
+      stage.innerHTML = `
+        <div class="mt-3 p-4 rounded-xl bg-zinc-950 border border-red-500/40 space-y-3">
+          <p class="font-bold text-sm text-white">${q.q}</p>
+          <div class="space-y-2">
+            ${q.a.map((ans, idx) => `
+              <button onclick="answerTrivia(${idx === q.c})" class="w-full text-left px-3 py-2.5 rounded-xl bg-zinc-900 border border-zinc-800 text-xs font-bold hover:border-amber-400">
+                ${ans}
+              </button>
+            `).join('')}
+          </div>
+        </div>
+      `;
+      window.answerTrivia = (correct) => {
+        if (correct) {
+          const mult = state.tier === 'Lockdown' ? 2 : state.tier === 'Hustle' ? 1.5 : 1;
+          const earned = Math.round(50 * mult);
+          state.missions.trivia++;
+          openRewardModal('Correct Answer!', `True Trini knowledge! +${earned} Peppers.`, earned, '🧠');
+        } else {
+          stage.innerHTML = `<div class="mt-3 p-3 rounded-xl bg-red-950/60 border border-red-500 text-xs text-center font-bold">Wrong answer! Try another question.</div>`;
+        }
+      };
+    }
+
+    // --- TAB 3: 1V1 PEPPER SAUCE DUEL ---
+    function renderDuel() {
+      return `
+        <div class="neon-card rounded-2xl p-4 space-y-4 text-center">
+          <div class="text-4xl">🌶️⚔️🌶️</div>
+          <h2 class="font-black text-lg text-white">1v1 Pepper Sauce Duel</h2>
+          <p class="text-xs text-zinc-400">Wager 50 Peppers against a rival district boss. Wait for the Scorpion Pepper to flash, then TAP FIRST!</p>
+          <div id="duelBox" class="p-5 rounded-2xl bg-zinc-900 border border-zinc-800 space-y-3">
+            <button onclick="startDuel()" class="w-full py-3 rounded-xl bg-red-600 text-white font-black text-sm">START DUEL (50 🌶️ WAGER)</button>
+          </div>
+        </div>
+      `;
+    }
+
+    function startDuel() {
+      if (state.peppers < 50) { alert('Need 50 Peppers to enter a Duel!'); return; }
+      state.peppers -= 50;
+      saveState();
+      const box = document.getElementById('duelBox');
+      let ready = false, startTime = 0;
+      box.innerHTML = `<div class="py-8 font-black text-amber-400 text-base">STEADY... WAIT FOR GREEN...</div>`;
+      const delay = 1500 + Math.random() * 2500;
+      const to = setTimeout(() => {
+        ready = true;
+        startTime = performance.now();
+        box.innerHTML = `<button onclick="strikeDuel()" class="w-full py-10 rounded-xl bg-emerald-500 text-black font-black text-xl animate-pulse">🔥 TAP NOW! 🔥</button>`;
+      }, delay);
+
+      window.strikeDuel = () => {
+        if (!ready) { clearTimeout(to); return; }
+        const ms = Math.round(performance.now() - startTime);
+        if (ms < 520) {
+          openRewardModal('DUEL WON!', `Lightning reflex (${ms}ms)! You took the 100 Pepper pot!`, 100, '🏆');
+        } else {
+          box.innerHTML = `<div class="py-4 text-red-400 font-black text-sm">Too slow (${ms}ms)! Rival Boss took the pot.</div><button onclick="render()" class="mt-2 px-4 py-2 rounded-lg bg-zinc-800 text-xs font-bold">Rematch</button>`;
+        }
+      };
+    }
+
+    // --- TAB 4: LIME CHAT ---
+    function renderLime() {
+      return `
+        <div class="neon-card rounded-2xl p-4 space-y-3">
+          <h2 class="font-black text-base text-white">Island Lime Chat</h2>
+          <div class="space-y-2 max-h-64 overflow-y-auto">
+            ${state.messages.map(m => `
+              <div class="p-2.5 rounded-xl bg-zinc-900 border border-zinc-800">
+                <div class="flex justify-between text-[10px] font-bold">
+                  <span class="text-amber-400">${m.sender}</span>
+                  <span class="text-zinc-500">${m.district}</span>
+                </div>
+                <p class="text-xs text-zinc-200 mt-0.5">${m.text}</p>
+              </div>
+            `).join('')}
+          </div>
+          <div class="flex gap-2">
+            <input id="chatInput" type="text" placeholder="Shout out yuh district..." class="flex-1 px-3 py-2 rounded-xl bg-zinc-900 border border-zinc-700 text-xs text-white" />
+            <button onclick="sendChat()" class="px-4 py-2 rounded-xl bg-red-600 text-white font-black text-xs">Send</button>
+          </div>
+        </div>
+      `;
+    }
+
+    async function sendChat() {
+      const inp = document.getElementById('chatInput');
+      const txt = inp.value.trim();
+      if (!txt) return;
+      const msg = { sender: state.username, district: state.homeDistrict, text: txt, channel: 'Island' };
+      state.messages.push(msg);
+      saveState();
+      render();
+      if (supaClient) {
+        await supaClient.from('messages').insert([msg]);
+      }
+    }
+
+    // --- TAB 5: PROFILE & GO-LIVE SUPABASE SYNC ---
+    function renderProfile() {
+      return `
+        <div class="neon-card rounded-2xl p-4 space-y-4">
+          <div class="flex justify-between items-center">
+            <div>
+              <h2 class="font-black text-base text-white">${state.username}</h2>
+              <p class="text-xs text-amber-400 font-bold">${getRank(state.peppers)} • ${state.homeDistrict}</p>
+            </div>
+            <button onclick="shareWhatsApp()" class="px-3 py-2 rounded-xl bg-emerald-600 text-white font-black text-xs">📲 WhatsApp Card</button>
+          </div>
+
+          <div class="space-y-2">
+            <label class="text-[11px] font-bold text-zinc-400">Player Name</label>
+            <input id="profName" value="${state.username}" class="w-full px-3 py-2 rounded-xl bg-zinc-900 border border-zinc-800 text-xs" />
+            <label class="text-[11px] font-bold text-zinc-400">Home District</label>
+            <select id="profDist" class="w-full px-3 py-2 rounded-xl bg-zinc-900 border border-zinc-800 text-xs">
+              ${DISTRICTS_DEFAULT.map(d => `<option value="${d.name}" ${d.name===state.homeDistrict?'selected':''}>${d.name}</option>`).join('')}
+            </select>
+            <button onclick="saveProfile()" class="w-full py-2 rounded-xl bg-zinc-800 text-white font-black text-xs">Save Profile</button>
+          </div>
+
+          <div class="pt-3 border-t border-zinc-800 space-y-2">
+            <h3 class="font-black text-xs text-emerald-400 uppercase tracking-wider">⚡ Supabase Go-Live Multiplayer</h3>
+            <input id="supaUrl" value="${state.supaUrl}" placeholder="Supabase Project URL" class="w-full px-3 py-2 rounded-xl bg-zinc-900 border border-zinc-800 text-xs" />
+            <input id="supaKey" value="${state.supaKey}" placeholder="Supabase Anon Public Key" class="w-full px-3 py-2 rounded-xl bg-zinc-900 border border-zinc-800 text-xs" />
+            <button onclick="connectSupabase()" class="w-full py-2.5 rounded-xl bg-emerald-500 text-black font-black text-xs">Connect Live Server</button>
+          </div>
+        </div>
+      `;
+    }
+
+    function saveProfile() {
+      state.username = document.getElementById('profName').value || 'TriniBoss868';
+      state.homeDistrict = document.getElementById('profDist').value;
+      saveState();
+      render();
+    }
+
+    function shareWhatsApp() {
+      const text = encodeURIComponent(`🇹🇹 868 TURF WARS 🇹🇹\nPlayer: ${state.username}\nDistrict: ${state.homeDistrict}\nRank: ${getRank(state.peppers)} (${state.peppers} 🌶️)\nCome defend yuh turf: ${window.location.href}`);
+      window.open(`https://wa.me/?text=${text}`, '_blank');
+    }
+
+    async function connectSupabase() {
+      state.supaUrl = document.getElementById('supaUrl').value.trim();
+      state.supaKey = document.getElementById('supaKey').value.trim();
+      saveState();
+      initCloud();
+    }
+
+    async function initCloud() {
+      if (!state.supaUrl || !state.supaKey || !window.supabase) return;
+      try {
+        supaClient = window.supabase.createClient(state.supaUrl, state.supaKey);
+        const { data: dData } = await supaClient.from('districts').select('*');
+        if (dData && dData.length) state.districts = dData;
+        const { data: mData } = await supaClient.from('messages').select('*').order('id', { ascending: false }).limit(20);
+        if (mData && mData.length) state.messages = mData.reverse();
+        updateHUD();
+        render();
+      } catch (e) { console.log(e); }
+    }
+
+    async function syncDistrictToCloud(d) {
+      if (!supaClient) return;
+      await supaClient.from('districts').upsert(d);
+    }
+
+    function render() {
+      const main = document.getElementById('appMain');
+      if (currentTab === 'turf') main.innerHTML = renderTurf();
+      else if (currentTab === 'arcade') main.innerHTML = renderArcade();
+      else if (currentTab === 'duel') main.innerHTML = renderDuel();
+      else if (currentTab === 'lime') main.innerHTML = renderLime();
+      else if (currentTab === 'profile') main.innerHTML = renderProfile();
+    }
+
+    updateHUD();
+    render();
+    initCloud();
+  </script>
+
+  <!-- PASTE YOUR ADSTERRA / MONETAG SCRIPT TAG RIGHT BELOW THIS LINE -->
+
+</body>
+</html>
