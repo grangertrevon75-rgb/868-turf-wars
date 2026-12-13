@@ -1,122 +1,49 @@
 <!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>868 Turf Wars: De Junction & Lockdown Lime</title>
-  <meta name="theme-color" content="#09090b" />
-  <script src="https://cdn.tailwindcss.com"></script>
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <style>
-    * { -webkit-tap-highlight-color: transparent; user-select: none; }
-    body { background: #09090b; color: #fafafa; font-family: system-ui, -apple-system, sans-serif; overflow-x: hidden; }
-    .neon-card { background: linear-gradient(145deg, #18181b, #0f0f12); border: 1px solid #27272a; }
-    .trini-grad { background: linear-gradient(90deg, #dc2626 0%, #18181b 50%, #dc2626 100%); }
-    .gold-glow { box-shadow: 0 0 18px rgba(234, 179, 8, 0.25); }
-    canvas { touch-action: none; }
-  </style>
+<html lang="en"><head><meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"/>
+<title>868 Turf Wars: De Junction & Lockdown Lime</title>
+<meta name="theme-color" content="#09090b"/>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>*{-webkit-tap-highlight-color:transparent;user-select:none}body{background:#09090b;color:#fafafa;font-family:system-ui,sans-serif;overflow-x:hidden}canvas{touch-action:none}.neon-card{background:linear-gradient(145deg,#18181b,#0f0f12);border:1px solid #27272a}.gold{box-shadow:0 0 18px rgba(234,179,8,.25)}</style>
 </head>
-<body class="min-h-screen flex flex-col justify-between pb-20">
-
-  <!-- TOP HUD -->
-  <header class="sticky top-0 z-40 bg-zinc-950/95 backdrop-blur border-b border-zinc-800 px-3 py-2.5">
-    <div class="max-w-md mx-auto flex items-center justify-between">
-      <div>
-        <div class="flex items-center gap-1.5">
-          <span class="px-1.5 py-0.5 text-[10px] font-black tracking-wider uppercase rounded bg-red-600 text-white">868</span>
-          <h1 class="font-black text-sm tracking-tight text-white">TURF WARS</h1>
-          <span id="liveBadge" class="text-[10px] px-1.5 py-0.5 rounded bg-zinc-800 text-zinc-400">CONNECTING...</span>
-        </div>
-        <p id="hudSub" class="text-[11px] text-zinc-400">Princes Town • Street Runner</p>
-      </div>
-      <div class="flex items-center gap-2">
-        <div class="bg-zinc-900 border border-amber-500/40 px-2.5 py-1 rounded-full flex items-center gap-1 gold-glow">
-          <span class="text-xs">🌶️</span>
-          <span id="hudPeppers" class="font-black text-xs text-amber-400">250</span>
-        </div>
-      </div>
-    </div>
-  </header>
-
-  <!-- MAIN VIEWPORT -->
-  <main id="appMain" class="max-w-md w-full mx-auto px-3 pt-3 flex-1 space-y-3"></main>
-
-  <!-- REWARDED AD / ROUND RESULT MODAL -->
-  <div id="resultModal" class="fixed inset-0 z-50 bg-black/80 hidden items-center justify-center p-4">
-    <div class="neon-card rounded-2xl max-w-sm w-full p-5 text-center space-y-4 border-amber-500/40">
-      <div id="modalEmoji" class="text-4xl">🔥</div>
-      <h2 id="modalTitle" class="text-xl font-black text-white">Round Complete!</h2>
-      <p id="modalDesc" class="text-sm text-zinc-300">You earned 60 Peppers for your district.</p>
-      <button id="doubleAdBtn" onclick="triggerRewardedAd()" class="w-full py-3 rounded-xl font-black text-sm bg-gradient-to-r from-amber-500 to-red-600 text-white shadow-lg">
-        📺 Watch Ad for 2X Peppers (+<span id="bonusAmt">60</span> 🌶️)
-      </button>
-      <button onclick="closeModal()" class="w-full py-2.5 rounded-xl text-xs font-bold bg-zinc-800 text-zinc-300">
-        Collect & Continue
-      </button>
-    </div>
-  </div>
-
-  <!-- BOTTOM NAVIGATION -->
-  <nav class="fixed bottom-0 inset-x-0 z-40 bg-zinc-950/95 backdrop-blur border-t border-zinc-800">
-    <div class="max-w-md mx-auto grid grid-cols-5 text-[11px] font-bold">
-      <button onclick="switchTab('turf')" id="nav-turf" class="py-2.5 flex flex-col items-center text-red-500">
-        <span class="text-base">🗺️</span><span>Turf</span>
-      </button>
-      <button onclick="switchTab('arcade')" id="nav-arcade" class="py-2.5 flex flex-col items-center text-zinc-400">
-        <span class="text-base">🎮</span><span>Hustle</span>
-      </button>
-      <button onclick="switchTab('duel')" id="nav-duel" class="py-2.5 flex flex-col items-center text-zinc-400">
-        <span class="text-base">⚔️</span><span>1v1 Duel</span>
-      </button>
-      <button onclick="switchTab('lime')" id="nav-lime" class="py-2.5 flex flex-col items-center text-zinc-400">
-        <span class="text-base">💬</span><span>Lime</span>
-      </button>
-      <button onclick="switchTab('profile')" id="nav-profile" class="py-2.5 flex flex-col items-center text-zinc-400">
-        <span class="text-base">👤</span><span>Profile</span>
-      </button>
-    </div>
-  </nav>
-
-  <!-- LIVE ADSTERRA SCRIPT -->
-  <script data-cfasync="false" src="https://bauval.org/14/ff3d667131469000b3d4d9aa834aabce"></script>
-
-  <script>
-    // ==========================================
-    // LIVE PRODUCTION CREDENTIALS (PRE-CONFIGURED)
-    // ==========================================
-    const DEFAULT_PROD_CONFIG = {
-      supabaseUrl: 'https://mdqapdpmdjjgrqaqjcgs.supabase.co',
-      supabaseAnonKey: 'sb_publishable_CelBGVoMm5-mHUjHByAZrw_gvyE5P2u',
-      adsterraScriptUrl: 'https://bauval.org/14/ff3d667131469000b3d4d9aa834aabce',
-      adsterraSmartLink: 'https://auctionr.org/4/32519d93b66e434722aca47017d7ed7a'
-    };
-
-    const DISTRICTS_SEED = [
-      { id: 'pos', name: 'Port of Spain', leader: 'Town Posse', points: 250 },
-      { id: 'sando', name: 'San Fernando', leader: 'South Crew', points: 240 },
-      { id: 'chag', name: 'Chaguanas', leader: 'Central Kings', points: 230 },
-      { id: 'arima', name: 'Arima', leader: 'East Side', points: 220 },
-      { id: 'tuna', name: 'Tunapuna', leader: 'PBR Runners', points: 210 },
-      { id: 'couva', name: 'Couva', leader: 'Sugar Cane', points: 200 },
-      { id: 'ptown', name: 'Princes Town', leader: 'Savana Crew', points: 195 },
-      { id: 'point', name: 'Point Fortin', leader: 'Borough Massive', points: 190 },
-      { id: 'siparia', name: 'Siparia', leader: 'La Divina', points: 185 },
-      { id: 'moruga', name: 'Moruga', leader: 'South Coast', points: 180 },
-      { id: 'grande', name: 'Sangre Grande', leader: 'Northeast', points: 175 },
-      { id: 'tobago', name: 'Tobago', leader: 'Bago Island', points: 225 }
-    ];
-
-    const TRINI_TRIVIA = [
-      { q: "What does 'mamaguy' mean in Trinidad?", opts: ["To flatter or fool someone", "To cook pelau", "To drive fast on the highway", "To sleep late"], a: 0 },
-      { q: "Which pepper is famous in Moruga, Trinidad?", opts: ["Ghost Pepper", "Moruga Scorpion", "Jalapeño", "Bird Pepper"], a: 1 },
-      { q: "What are the two main ingredients in Doubles?", opts: ["Bake and Shark", "Bara and Channa", "Roti and Potato", "Dasheen and Saltfish"], a: 1 },
-      { q: "Which road is restricted mainly to Maxis and buses in North Trinidad?", opts: ["Churchill Roosevelt", "Priority Bus Route", "Lady Young Road", "Solomon Hochoy"], a: 1 },
-      { q: "What is 'liming' in 868?", opts: ["Picking citrus", "Hanging out and relaxing with friends", "Painting a house", "Racing cars"], a: 1 },
-      { q: "Which instrument was invented in Trinidad & Tobago?", opts: ["Cuatro", "Steelpan", "Tassa", "Dholak"], a: 1 },
-      { q: "If someone says 'ah reach', what do they mean?", opts: ["I am lost", "I have arrived", "I am hungry", "I am tired"], a: 1 },
-      { q: "Where is Pitch Lake located?", opts: ["La Brea", "Mayaro", "Maracas", "Blanchisseuse"], a: 0 }
-    ];
-
-    let state = {
-      tab: 'turf',
-      playerName: localStorage.
+<body class="min-h-screen flex flex-col pb-24">
+<header class="sticky top-0 z-40 bg-zinc-950/95 border-b border-zinc-800 px-3 py-2.5"><div class="max-w-md mx-auto flex justify-between items-center"><div><div class="flex gap-1.5 items-center"><span class="px-1.5 py-0.5 text-[10px] font-black bg-red-600 rounded">868</span><h1 class="font-black text-sm">TURF WARS</h1><span class="text-[10px] px-1.5 py-0.5 rounded bg-emerald-600">● LIVE</span></div><p class="text-[11px] text-zinc-400">Princes Town • Street Runner</p></div><div class="bg-zinc-900 border border-amber-500/40 px-2.5 py-1 rounded-full gold">🌶️ <span id="hudPeppers" class="font-black text-xs text-amber-400">250</span></div></div></header>
+<div class="max-w-md mx-auto w-full px-3 pt-3"><div class="neon-card rounded-xl p-2 text-center text-[11px] text-zinc-400">AD SPACE 320x50 — Paste your Adsterra banner code here<br><a id="adLink" href="https://auctionr.org/4/32519d93b66e434722aca47017d7ed7a" target="_blank" class="text-amber-400 font-bold underline">Support the game — Visit Sponsor</a></div></div>
+<main id="appMain" class="max-w-md w-full mx-auto px-3 pt-3 flex-1 space-y-3"></main>
+<div id="resultModal" class="fixed inset-0 z-50 bg-black/80 hidden items-center justify-center p-4"><div class="neon-card rounded-2xl max-w-sm w-full p-5 text-center space-y-4"><div class="text-4xl">🔥</div><h2 id="modalTitle" class="text-xl font-black">Round Complete!</h2><p id="modalDesc" class="text-sm text-zinc-300"></p><button onclick="watchAd()" class="w-full py-3 rounded-xl font-black text-sm bg-gradient-to-r from-amber-500 to-red-600">📺 Watch Ad for 2X Peppers</button><button onclick="closeModal()" class="w-full py-2.5 rounded-xl text-xs font-bold bg-zinc-800">Collect & Continue</button><p class="text-[10px] text-zinc-500">Ad opens your sponsor link. Replace ADSTERRA_SMARTLINK below with your rewarded link.</p></div></div>
+<nav class="fixed bottom-0 inset-x-0 z-40 bg-zinc-950/95 border-t border-zinc-800"><div class="max-w-md mx-auto grid grid-cols-5 text-[11px] font-bold">
+<button onclick="switchTab('turf')" class="py-2.5 flex flex-col items-center"><span>🗺️</span>Turf</button>
+<button onclick="switchTab('arcade')" class="py-2.5 flex flex-col items-center"><span>🎮</span>Hustle</button>
+<button onclick="switchTab('duel')" class="py-2.5 flex flex-col items-center"><span>⚔️</span>1v1 Duel</button>
+<button onclick="switchTab('lime')" class="py-2.5 flex flex-col items-center"><span>💬</span>Lime</button>
+<button onclick="switchTab('profile')" class="py-2.5 flex flex-col items-center"><span>👤</span>Profile</button>
+</div></nav>
+<script>
+const ADSTERRA_SMARTLINK="https://auctionr.org/4/32519d93b66e434722aca47017d7ed7a";
+const DISTRICTS=[["Port of Spain","Town Posse",250],["San Fernando","South Crew",240],["Chaguanas","Central Kings",230],["Arima","East Side",220],["Tunapuna","PBR Runners",210],["Couva","Sugar Cane",200],["Princes Town","Savana Crew",195],["Point Fortin","Borough Massive",190],["Siparia","La Divina",185],["Moruga","South Coast",180],["Sangre Grande","Northeast",175],["Tobago","Bago Island",225]];
+const TRIVIA=[["What does 'mamaguy' mean?",["To flatter or fool someone","To cook pelau","To drive fast","To sleep late"],0],["Which pepper is famous in Moruga?",["Ghost Pepper","Moruga Scorpion","Jalapeño","Bird Pepper"],1],["What are the two main ingredients in Doubles?",["Bake and Shark","Bara and Channa","Roti and Potato","Dasheen and Saltfish"],1],["Which road is for Maxis and buses?",["Churchill Roosevelt","Priority Bus Route","Lady Young Road","Solomon Hochoy"],1],["What is 'liming'?",["Picking citrus","Hanging out with friends","Painting a house","Racing cars"],1],["Which instrument was invented in T&T?",["Cuatro","Steelpan","Tassa","Dholak"],1],["If someone says 'ah reach'?",["I am lost","I have arrived","I am hungry","I am tired"],1],["Where is Pitch Lake?",["La Brea","Mayaro","Maracas","Blanchisseuse"],0]];
+let peppers=parseInt(localStorage.getItem('tw_peppers')||'250'), tab='turf', qIndex=0, qScore=0, pendingReward=0, score=0, lives=3, playing=false, px=140, obstacles=[], pickups=[], raf=null;
+let limes=JSON.parse(localStorage.getItem('tw_limes')||'["Big up Princes Town! 🔥","Who liming by the Junction tonight?","Doubles run after this round 🌶️"]');
+function save(){localStorage.setItem('tw_peppers',peppers);localStorage.setItem('tw_limes',JSON.stringify(limes));document.getElementById('hudPeppers').textContent=peppers;}
+function switchTab(t){tab=t;render();}
+function claim(i){peppers+=10;save();alert('Turf claimed! +10 🌶️ for '+DISTRICTS[i][0]);render();}
+function render(){
+ const m=document.getElementById('appMain');
+ if(tab==='turf'){m.innerHTML='<h2 class="font-black text-lg">🗺️ Claim Your Turf</h2><p class="text-sm text-zinc-400">Tap Claim to rep your district.</p>'+DISTRICTS.map((d,i)=>`<div class="neon-card rounded-xl p-3 flex justify-between items-center"><div><p class="font-bold">${d[0]}</p><p class="text-xs text-zinc-400">${d[1]} • ${d[2]} pts</p><div class="w-40 h-2 bg-zinc-800 rounded mt-1"><div class="h-2 bg-red-600 rounded" style="width:${d[2]/2.5}%"></div></div></div><button onclick="claim(${i})" class="bg-red-600 px-3 py-2 rounded-lg text-xs font-black">CLAIM +10</button></div>`).join('');}
+ if(tab==='arcade'){m.innerHTML=`<h2 class="font-black text-lg">🎮 Hustle Runner</h2><p class="text-sm text-zinc-400">Score: <b id="sScore">0</b> • Lives: <b id="sLives">3</b></p><canvas id="game" width="340" height="280" class="w-full bg-zinc-900 rounded-xl border border-zinc-700"></canvas><div class="grid grid-cols-3 gap-2 mt-2"><button onclick="move(-30)" class="bg-zinc-800 py-3 rounded-xl text-xl">⬅️</button><button onclick="startGame()" class="bg-amber-500 text-black py-3 rounded-xl font-black">START</button><button onclick="move(30)" class="bg-zinc-800 py-3 rounded-xl text-xl">➡️</button></div><p class="text-xs text-zinc-500">Dodge red blocks, collect 🌶️. On desktop use ← → keys.</p>`;}
+ if(tab==='duel'){let q=TRIVIA[qIndex];m.innerHTML=`<h2 class="font-black text-lg">⚔️ 1v1 Duel</h2><p class="text-sm">Question ${qIndex+1}/8 • Score ${qScore}</p><div class="neon-card p-4 rounded-xl"><p class="font-bold">${q[0]}</p><div class="space-y-2 mt-3">${q[1].map((o,i)=>`<button onclick="answer(${i})" class="w-full bg-zinc-800 py-2.5 rounded-lg text-sm">${o}</button>`).join('')}</div></div>`;}
+ if(tab==='lime'){m.innerHTML=`<h2 class="font-black text-lg">💬 Lockdown Lime</h2>`+limes.map(l=>`<div class="neon-card p-3 rounded-xl text-sm">${l}</div>`).join('')+`<input id="limeInput" class="w-full bg-zinc-900 border border-zinc-700 rounded-xl p-3 text-sm" placeholder="Say something..."><button onclick="postLime()" class="w-full bg-red-600 py-3 rounded-xl font-black text-sm">POST LIME</button>`;}
+ if(tab==='profile'){m.innerHTML=`<h2 class="font-black text-lg">👤 Profile</h2><div class="neon-card p-4 rounded-xl"><p class="text-sm text-zinc-400">Peppers</p><p class="text-3xl font-black text-amber-400">🌶️ ${peppers}</p><p class="text-sm mt-2">District: Princes Town<br>How ads work: Play → Finish round → Watch Ad for 2X → Sponsor pays per view. More players = more money.</p><button onclick="resetData()" class="mt-3 bg-zinc-800 px-3 py-2 rounded-lg text-xs">Reset Data</button></div>`;}
+}
+function answer(i){if(i===TRIVIA[qIndex][2]){qScore++;alert('Correct! 🔥');}else{alert('Wrong! The answer was: '+TRIVIA[qIndex][1][TRIVIA[qIndex][2]]);}qIndex++;if(qIndex>=TRIVIA.length){pendingReward=40;qScore=0;qIndex=0;showModal('Duel Won!','You earned 40 Peppers. Watch ad to double it!');}render();}
+function postLime(){let v=document.getElementById('limeInput').value.trim();if(!v)return;limes.unshift(v);save();render();}
+function resetData(){peppers=250;limes=["Big up Princes Town! 🔥"];save();render();}
+function showModal(t,d){pendingReward=pendingReward||40;document.getElementById('modalTitle').textContent=t;document.getElementById('modalDesc').textContent=d;let m=document.getElementById('resultModal');m.classList.remove('hidden');m.classList.add('flex');}
+function closeModal(){peppers+=pendingReward;pendingReward=0;save();let m=document.getElementById('resultModal');m.classList.add('hidden');m.classList.remove('flex');render();}
+function watchAd(){window.open(ADSTERRA_SMARTLINK,'_blank');setTimeout(()=>{peppers+=pendingReward;pendingReward=0;save();let m=document.getElementById('resultModal');m.classList.add('hidden');m.classList.remove('flex');alert('Thanks for supporting! 2X peppers added 🌶️');render();},1500);}
+function move(d){px=Math.max(10,Math.min(310,px+d));}
+function startGame(){score=0;lives=3;playing=true;obstacles=[];pickups=[];loop();}
+function loop(){if(!playing)return;let c=document.getElementById('game');if(!c)return;let ctx=c.getContext('2d');ctx.clearRect(0,0,340,280);if(Math.random()<0.04)obstacles.push({x:Math.random()*300,y:-20});if(Math.random()<0.03)pickups.push({x:Math.random()*300,y:-20});obstacles.forEach(o=>o.y+=4);pickups.forEach(o=>o.y+=3);ctx.fillStyle='#facc15';ctx.font='24px sans-serif';ctx.fillText('🏃',px,250);ctx.fillStyle='#dc2626';obstacles.forEach(o=>ctx.fillRect(o.x,o.y,30,20));pickups.forEach(o=>ctx.fillText('🌶️',o.x,o.y));obstacles=obstacles.filter(o=>{if(o.y>230&&o.x>px-20&&o.x<px+30){lives--;document.getElementById('sLives').textContent=lives;if(lives<=0){playing=false;pendingReward=30;showModal('Round Complete!','You earned 30 Peppers. Watch ad to double it!');}return false;}return o.y<300;});pickups=pickups.filter(o=>{if(o.y>230&&o.x>px-20&&o.x<px+30){score+=10;document.getElementById('sScore').textContent=score;return false;}return o.y<300;});raf=requestAnimationFrame(loop);}
+document.addEventListener('keydown',e=>{if(e.key==='ArrowLeft')move(-20);if(e.key==='ArrowRight')move(20);});
+save();render();
+</script></body></html>
